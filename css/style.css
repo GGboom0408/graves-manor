@@ -348,6 +348,7 @@ html, body {
 }
 .dlg-option { border-color: #2f3a33; }
 .dlg-option.greet { border-color: #5a4d33; color: #c8a15c; grid-column: 1 / -1; }
+.dlg-option.probe { border-color: #4a2b26; color: #c08a72; grid-column: 1 / -1; }
 .dlg-option:hover, .dlg-close:hover, .ded-open-btn:hover {
   background: #2a261e; border-color: var(--gold); color: #e8dcc4;
 }
