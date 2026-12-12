@@ -108,12 +108,6 @@
     UI.setDispatcher(act);
     var dedOpen = document.getElementById('ded-open');
     if (dedOpen) dedOpen.addEventListener('click', function () { UI.openDeductionModal(); });
-    UI.el['cmd-form'].addEventListener('submit', function (ev) {
-      ev.preventDefault();
-      var v = UI.el.cmd.value;
-      UI.el.cmd.value = '';
-      submit(v);
-    });
     chooseCharacter();
   });
 
