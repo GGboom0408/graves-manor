@@ -160,7 +160,11 @@
     var action = behavior ? behavior.action : '站在那里。';
 
     // 每个话题做成一个对话选项；标签用首个口语关键词，既自然又不剧透答案。
-    var optionHtml = (npc.topics || []).map(function (t, i) {
+    // 需要线索/道具才能解锁的话题，在解锁前完全隐藏——既不显示也不剧透其存在。
+    // 解锁判定复用引擎的 topicUnlocked（与 talkTo 内的校验同源），避免 UI 另起口径。
+    var optionHtml = (npc.topics || []).filter(function (t) {
+      return GM.game.topicUnlocked ? GM.game.topicUnlocked(t) : true;
+    }).map(function (t, i) {
       var label = t.name || (t.keys && t.keys[0]) || ('聊聊 ' + (i + 1));
       return '<button class="dlg-option" data-topic="' + esc(t.id) + '">' + esc(label) + '</button>';
     }).join('');
