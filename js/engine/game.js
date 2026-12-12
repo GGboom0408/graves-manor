@@ -438,6 +438,14 @@
       narr('他的徽章在灯下反了一下光，你没看清。');
     }
     if (!C.hasClue(s, 'C14_hall_symbol')) {
+      // 现象等级 ≥2：灰自己浮出来，不需要检定也能看见
+      if (s.phenomenon_level >= 2) {
+        narr('地砖的缝里有一层灰浮在上面，跟着气流缓缓转，转成一个断口朝书房的环。');
+        var c14b = C.addClue(s, 'C14_hall_symbol');
+        if (c14b) sys('【线索】' + c14b.name + '：' + c14b.text);
+        progress();
+        return;
+      }
       var g = pushCheck(C.check(s, '侦查', 'regular'), '检查门厅地砖');
       if (g.success) {
         narr('第三块地砖的缝里嵌着一层灰，被人来回踩过，踩出了一个环。环是断的，缺口正对着书房的门。');
