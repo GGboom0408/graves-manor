@@ -227,6 +227,37 @@ html, body {
 }
 .cmd button:hover { background: #2e2720; }
 
+/* 在场人物：横排按钮条 */
+.npcs-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1px dotted #2f2b24;
+}
+.npcs-label {
+  flex: none;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--ink-dim);
+}
+.npcs-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.npcs-row .npc-btn {
+  background: #16140f;
+  border: 1px solid #2f3a33;
+  color: #a9bda4;
+  padding: 5px 13px;
+  font-family: var(--serif);
+  font-size: 13px;
+  letter-spacing: .5px;
+  cursor: pointer;
+  border-radius: 2px;
+  transition: background .15s, border-color .15s;
+}
+.npcs-row .npc-btn:hover { background: #2a261e; border-color: var(--gold); color: #e8dcc4; }
+.npcs-row .dim { color: #5d564a; font-size: 12px; font-style: italic; }
+
 /* ---------- overlay ---------- */
 .overlay {
   position: fixed;
@@ -306,20 +337,21 @@ html, body {
 .dlg-line.check .ok { color: #7f9a6e; }
 .dlg-line.check .bad { color: #a85a4a; }
 .dlg-line.danger p { color: #c98b6a; }
-.npc-tools, .npc-foot { display: flex; gap: 8px; margin-top: 12px; }
-.npc-topics { margin-top: 14px; }
-.npc-topics .lbl { font-size: 11px; color: #6b6355; letter-spacing: 1px; }
-.dlg-topic, .dlg-act, .dlg-close, .ded-open-btn {
-  background: #16140f; border: 1px solid #3a352b; color: #c8a15c;
-  font: inherit; font-size: 12px; padding: 5px 11px; cursor: pointer; border-radius: 2px;
-  transition: background .15s, border-color .15s;
+.npc-foot { display: flex; gap: 8px; margin-top: 12px; justify-content: flex-end; }
+.npc-options {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 14px;
 }
-.dlg-topic { margin: 6px 6px 0 0; color: #a9bda4; border-color: #2f3a33; }
-.dlg-topic:hover, .dlg-act:hover, .dlg-close:hover, .ded-open-btn:hover {
+.dlg-option, .dlg-close, .ded-open-btn {
+  background: #16140f; border: 1px solid #3a352b; color: #a9bda4;
+  font: inherit; font-size: 12.5px; padding: 8px 11px; cursor: pointer; border-radius: 2px;
+  transition: background .15s, border-color .15s; text-align: left;
+}
+.dlg-option { border-color: #2f3a33; }
+.dlg-option.greet { border-color: #5a4d33; color: #c8a15c; grid-column: 1 / -1; }
+.dlg-option:hover, .dlg-close:hover, .ded-open-btn:hover {
   background: #2a261e; border-color: var(--gold); color: #e8dcc4;
 }
-.dlg-close { border-color: #4a3f2c; }
-.npc-foot { justify-content: flex-end; }
+.dlg-close { border-color: #4a3f2c; text-align: center; }
 
 /* ---------- 推理对话框 ---------- */
 .ded-open-btn { width: 100%; margin-bottom: 6px; text-align: center; color: #c8a15c; }
