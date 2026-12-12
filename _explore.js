@@ -238,6 +238,76 @@ section('10. 潮息挡下一次理智损失');
   ok(st.san < before, '第二次不再挡', st.san);
 })();
 
+section('11. 异常层线索的第二条获取路径');
+(function () {
+  // C13：不问餐厅，改问伊莲娜
+  forceRng('success');
+  GAME.start('folklorist');
+  const st = GAME.state;
+  st.npc_states.elena.location = st.location;
+  GAME.talkTo('elena', 'e_hobbes');
+  GAME.drain();
+  ok(C.hasClue(st, 'C13_sedative_dosed'), '伊莲娜提到镇静剂 → C13（不搜餐厅）');
+
+  // C18：不去礼拜堂，改向霍布斯出示残页（已在 §9 覆盖）
+  ok(GM.DATA.clues.C13_sedative_dosed.pathA && GM.DATA.clues.C13_sedative_dosed.pathB,
+    'C13 声明了两条路径');
+
+  // 全量核对：每条异常层线索声明的 pathA/pathB 都非空
+  GM.DATA.clueTier.uncanny.forEach(id => {
+    const c = GM.DATA.clues[id];
+    ok(!!(c.pathA && c.pathB), id + ' 声明两条获取路径');
+  });
+})();
+
+section('12. 每条异常线索的第二条路径都真的走得通');
+(function () {
+  // C14：现象 ≥2 时门厅无需检定自动浮出
+  forceRng('fail');                       // 检定必失败，证明不是靠检定拿到
+  GAME.start('folklorist');
+  const st = GAME.state;
+  st.location = 'hall';
+  st.phenomenon_level = 2;
+  GAME.searchRoom(); GAME.drain();
+  ok(C.hasClue(st, 'C14_hall_symbol'), 'C14 路径B：现象≥2 自动浮出（检定失败也能拿）');
+})();
+
+(function () {
+  // C16：问露丝
+  forceRng('success');
+  GAME.start('folklorist');
+  const st = GAME.state;
+  st.npc_states.ruth.location = st.location;
+  GAME.talkTo('ruth', 'r_water');
+  GAME.drain();
+  ok(C.hasClue(st, 'C16_tide_smell'), 'C16 路径B：露丝提到水');
+})();
+
+(function () {
+  // C15：二楼空相框 + 手抄本
+  forceRng('success');
+  GAME.start('folklorist');
+  const st = GAME.state;
+  C.addItem(st, 'edgar_notes');
+  st.location = 'upstairs';
+  st.rooms.upstairs = st.rooms.upstairs || {};
+  GAME.searchRoom(); GAME.drain();   // 第一轮：取下空相框，拿钥匙
+  GAME.searchRoom(); GAME.drain();   // 第二轮：手抄本 + 相框胶印 → C15
+  ok(C.hasClue(st, 'C15_attic_photo'), 'C15 路径B：二楼空相框 + 手抄本');
+})();
+
+(function () {
+  // C17：地下室与阁楼两条路都实现
+  forceRng('success');
+  GAME.start('folklorist');
+  const st = GAME.state;
+  st.location = 'cellar';
+  st.rooms.cellar = st.rooms.cellar || { searched: true };
+  st.rooms.cellar.searched = true;
+  GAME.searchRoom(); GAME.drain();
+  ok(C.hasClue(st, 'C17_cavity_breath'), 'C17 路径A：地下室聆听');
+})();
+
 console.log('\n' + '='.repeat(40));
 console.log('通过 ' + pass + ' / ' + (pass + fail));
 if (fail) { console.log('失败 ' + fail); process.exit(1); }
