@@ -84,6 +84,15 @@
     return flag(req);
   }
 
+  /* 话题是否“已解锁”：线索门槛(req)与道具门槛(requireItem)都满足才对玩家可见。
+   * 与 talkTo 内的校验同源，供 UI 过滤对话选项，避免把需要线索的话题提前剧透出来。 */
+  function topicUnlocked(t) {
+    if (!t) return false;
+    if (!reqMet(t.req)) return false;
+    if (t.requireItem && !C.hasItem(G.st, t.requireItem)) return false;
+    return true;
+  }
+
   function afterTime(minutes) {
     var before = G.st.time.elapsed_minutes;
     var ev = C.advanceTime(G.st, minutes);
@@ -1287,6 +1296,7 @@
     doAction: doAction,
     parseCommand: parseCommand,
     talkTo: talkTo,
+    topicUnlocked: topicUnlocked,
     interrogate: interrogate,
     deduce: deduce,
     matchDeduction: matchDeduction,
