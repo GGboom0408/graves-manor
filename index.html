@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>格雷夫斯公馆的密室</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="title">格雷夫斯公馆的密室</span>
+      <span class="sub">THE SEALED ROOM OF GRAVES MANOR · 1926</span>
+    </div>
+    <div class="hud">
+      <div class="hud-item"><b id="hud-clock">22:40</b><span>时间</span></div>
+      <div class="hud-item"><b id="hud-loc">餐厅</b><span>位置</span></div>
+      <div class="hud-item"><b id="hud-phen">0</b><span>现象</span></div>
+      <div class="hud-item san"><b id="hud-san">60</b><span>理智</span></div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="narrative" id="narrative" aria-live="polite"></section>
+
+    <aside class="panel">
+      <div class="block">
+        <h3>调查员</h3>
+        <div id="pc"></div>
+      </div>
+      <div class="block">
+        <h3>随身物品 <em id="inv-count"></em></h3>
+        <ul id="inventory" class="list"></ul>
+      </div>
+      <div class="block">
+        <h3>已知线索 <em id="clue-count"></em></h3>
+        <ul id="clues" class="list"></ul>
+      </div>
+      <div class="block deduction-block">
+        <h3>推理 <em id="ded-count"></em></h3>
+        <p class="hint">组合已知线索，形成推论推进调查</p>
+        <ul id="deductions" class="list deductions"></ul>
+      </div>
+      <div class="block">
+        <h3>在场人物</h3>
+        <ul id="npcs" class="list"></ul>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="controls">
+    <div id="actions" class="actions"></div>
+    <form id="cmd-form" class="cmd" autocomplete="off">
+      <input id="cmd" placeholder="也可直接输入：去书房 / 搜查壁炉 / 质询维克多 / 推理门不是从外面锁的 / 出示铜片 / 状态" aria-label="自由行动输入">
+      <button type="submit">执行</button>
+    </form>
+  </footer>
+</div>
+
+<div id="overlay" class="overlay">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script src="js/data/characters.js"></script>
+<script src="js/data/items.js"></script>
+<script src="js/data/clues.js"></script>
+<script src="js/data/deductions.js"></script>
+<script src="js/data/rooms.js"></script>
+<script src="js/data/npcs.js"></script>
+<script src="js/data/world.js"></script>
+<script src="js/engine/core.js"></script>
+<script src="js/engine/narrator.js"></script>
+<script src="js/engine/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
