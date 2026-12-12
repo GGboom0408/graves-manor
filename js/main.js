@@ -59,9 +59,11 @@
     if (id === 'restart') { UI.closeModal(); chooseCharacter(); return; }
     if (id === 'open_deduction') { UI.openDeductionModal(); return; }
     // NPC 弹窗内指定话题询问：talktopic:<npcId>:<topicId>
+    // talkTo 把事件推入队列但不返回；必须 drain() 取出，否则弹窗拿不到对话且事件残留错位。
     if (id.indexOf('talktopic:') === 0) {
       var p = id.split(':');
-      var eventsT = GAME.talkTo(p[1], p[2]);
+      GAME.talkTo(p[1], p[2]);
+      var eventsT = GAME.drain();
       UI.render(eventsT);
       refresh();
       return eventsT;
