@@ -10,6 +10,7 @@
   function init() {
     ['narrative', 'hud-clock', 'hud-loc', 'hud-phen', 'hud-san',
      'pc', 'inventory', 'inv-count', 'clues', 'clue-count',
+     'abilities', 'ab-count',
      'deductions', 'ded-count',
      'npcs', 'actions', 'cmd', 'cmd-form', 'overlay', 'modal'].forEach(function (k) {
       el[k] = $(k);
@@ -76,12 +77,35 @@
         }).join('')
       : '<li class="dim">空</li>';
 
-    el['clue-count'].textContent = s.clues_known.length + '/' + D.clueOrder.length;
+    // 线索计数按层显示：核心可解性线索 / 异常层感官线索分开，避免玩家误判推进度
+    var tier = D.clueTier || null;
+    var uncanny = {};
+    if (tier) tier.uncanny.forEach(function (id) { uncanny[id] = true; });
+    var coreTotal = tier ? tier.core.length : D.clueOrder.length;
+    var coreGot = s.clues_known.filter(function (id) { return !uncanny[id]; }).length;
+    var unGot = s.clues_known.filter(function (id) { return uncanny[id]; }).length;
+    el['clue-count'].textContent = unGot
+      ? coreGot + '/' + coreTotal + ' · 异常 ' + unGot
+      : coreGot + '/' + coreTotal;
     el.clues.innerHTML = s.clues_known.length
       ? s.clues_known.map(function (id) {
-          return '<li class="clue" title="' + esc(D.clues[id].text) + '">' + esc(D.clues[id].name) + '</li>';
+          var c = D.clues[id];
+          return '<li class="clue' + (uncanny[id] ? ' uncanny' : '') + '" title="' + esc(c.text) + '">' +
+            esc(c.name) + '</li>';
         }).join('')
       : '<li class="dim">尚未确认任何线索</li>';
+
+    // 能力：只显示已点亮的，未点亮的不泄露存在
+    if (el.abilities) {
+      var known = s.abilities_known || [];
+      el['ab-count'].textContent = known.length ? String(known.length) : '';
+      el.abilities.innerHTML = known.length
+        ? known.map(function (id) {
+            var ab = D.abilities[id];
+            return '<li class="ability" title="' + esc(ab.desc) + '"><b>' + esc(ab.name) + '</b></li>';
+          }).join('')
+        : '<li class="dim">还没有任何异样的知觉</li>';
+    }
 
     var here = GM.core.npcsHere(s);
     el.npcs.innerHTML = '';
