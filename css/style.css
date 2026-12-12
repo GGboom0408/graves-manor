@@ -143,6 +143,9 @@ html, body {
 }
 .list li.dim { color: #5d564a; font-style: italic; }
 .list li.clue { color: #c8a15c; }
+.list li.clue.uncanny { color: #8fa6b8; }        /* 异常层线索：冷色，和核心线索区分 */
+.list li.ability { color: #a98fc0; }
+.list li.ability b { color: #cbb6dd; font-weight: 600; }
 .list li.npc { color: #cfc3ab; }
 
 /* 推理栏 */
