@@ -51,16 +51,26 @@
     if (!s) return;
     UI.renderHud(s);
     UI.renderPanel(s);
-    UI.renderDeductions(s, act);
+    UI.renderDeductions(s);
     UI.renderActions(GAME.actions(), act);
   }
 
   function act(id) {
-    if (id === 'restart') { chooseCharacter(); return; }
+    if (id === 'restart') { UI.closeModal(); chooseCharacter(); return; }
+    if (id === 'open_deduction') { UI.openDeductionModal(); return; }
+    // NPC 弹窗内指定话题询问：talktopic:<npcId>:<topicId>
+    if (id.indexOf('talktopic:') === 0) {
+      var p = id.split(':');
+      var eventsT = GAME.talkTo(p[1], p[2]);
+      UI.render(eventsT);
+      refresh();
+      return eventsT;
+    }
     var events = GAME.doAction(id);
     UI.render(events);
     refresh();
     if (GAME.state && GAME.state.ended) showEnd();
+    return events;
   }
 
   function showEnd() {
@@ -95,6 +105,9 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     UI.init();
+    UI.setDispatcher(act);
+    var dedOpen = document.getElementById('ded-open');
+    if (dedOpen) dedOpen.addEventListener('click', function () { UI.openDeductionModal(); });
     UI.el['cmd-form'].addEventListener('submit', function (ev) {
       ev.preventDefault();
       var v = UI.el.cmd.value;
