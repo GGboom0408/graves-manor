@@ -78,6 +78,46 @@
       text: '封闭之契：知晓者死于完全闭合的空间，且死前注视过“门框”。两者同时成立，边界才会松动。',
       pathA: '手抄本（图书馆使用常规）', pathB: '霍布斯（部分知识）',
       points: '超自然层解释'
+    },
+
+    /* ---------- 克苏鲁探索层（C13–C18）----------
+     * 这一层不参与可解性最小充分集，只加深“屋子本身有问题”的体感。
+     * 每条同样给两条路径：一条靠搜查检定，一条靠人物或现象。 */
+    C13_sedative_dosed: {
+      id: 'C13_sedative_dosed', name: '酒杯里的白色沉淀',
+      text: '埃德加的酒杯底有一圈没化开的白色沉淀。不是水垢——是镇静剂，剂量够让一个人离席时脚步发飘。',
+      pathA: '搜查餐厅（侦查常规）', pathB: '伊莲娜提到霍布斯的药',
+      points: '死前状态'
+    },
+    C14_hall_symbol: {
+      id: 'C14_hall_symbol', name: '门厅地砖上的半枚符号',
+      text: '门厅第三块地砖的缝里嵌着一层灰，被人踩成了一个不完整的环。缺口正对着书房的门。',
+      pathA: '搜查门厅（侦查常规）', pathB: '现象等级 ≥2 时灰自己浮出来',
+      points: '有人在门口画过东西'
+    },
+    C15_attic_photo: {
+      id: 'C15_attic_photo', name: '合影里少了一个人',
+      text: '阁楼的合影上，五个人站成一排。最右边那张脸被人用指甲刮掉了，刮痕很新，白得刺眼。',
+      pathA: '搜查阁楼', pathB: '二楼空相框 + 手抄本夹页',
+      points: '第六个人'
+    },
+    C16_tide_smell: {
+      id: 'C16_tide_smell', name: '厨房的水是咸的',
+      text: '水槽里泡着两只杯子，水是咸的，像海水。公馆离海四十英里，后门被雪堵了三天。',
+      pathA: '搜查厨房（侦查常规）', pathB: '露丝提到水',
+      points: '海从哪里来'
+    },
+    C17_cavity_breath: {
+      id: 'C17_cavity_breath', name: '墙后有呼吸',
+      text: '地下室西墙的砖缝里有节奏地出气，很慢，和你的呼吸错开半拍。砖是新的，水泥还没干透。',
+      pathA: '搜查地下室（聆听困难）', pathB: '阁楼贴墙去听（聆听常规）',
+      points: '墙里是空的'
+    },
+    C18_chapel_hymn: {
+      id: 'C18_chapel_hymn', name: '赞美诗残页',
+      text: '残页上写着“愿它在闭合处安睡”。字是用海草灰水写的，边缘有烧过的痕迹，纸背有一个闭环的压印。',
+      pathA: '搜查礼拜堂', pathB: '霍布斯（出示残页）',
+      points: '教团的祷词'
     }
   };
 
@@ -91,6 +131,18 @@
   GM.DATA.clueOrder = [
     'C1_door_locked', 'C2_bolt_direction', 'C3_bookshelf_back', 'C4_boxes_moved',
     'C5_dumbwaiter', 'C6_slab_location', 'C7_ritual_traces', 'C8_victor_argument',
-    'C9_elena_affair', 'C10_sheriff_link', 'C11_ritual_steps', 'C12_teaching'
+    'C9_elena_affair', 'C10_sheriff_link', 'C11_ritual_steps', 'C12_teaching',
+    'C13_sedative_dosed', 'C14_hall_symbol', 'C15_attic_photo',
+    'C16_tide_smell', 'C17_cavity_breath', 'C18_chapel_hymn'
   ];
+
+  /* 分层：哪些线索属于核心可解集，哪些属于克苏鲁探索层。
+   * UI 与结局判定只关心核心层；探索层给的是“屋子在说什么”。 */
+  GM.DATA.clueTier = {
+    core: ['C1_door_locked', 'C2_bolt_direction', 'C3_bookshelf_back', 'C4_boxes_moved',
+      'C5_dumbwaiter', 'C6_slab_location', 'C7_ritual_traces', 'C8_victor_argument',
+      'C9_elena_affair', 'C10_sheriff_link', 'C11_ritual_steps', 'C12_teaching'],
+    uncanny: ['C13_sedative_dosed', 'C14_hall_symbol', 'C15_attic_photo',
+      'C16_tide_smell', 'C17_cavity_breath', 'C18_chapel_hymn']
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
