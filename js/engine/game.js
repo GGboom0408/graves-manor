@@ -1021,17 +1021,7 @@
       out.push({ id: 'search', label: '搜查' + D.rooms[here].name, kind: 'k' });
     }
 
-    // 对话（在场）
-    C.npcsHere(s).forEach(function (id) {
-      var npc = D.npcs[id];
-      var behavior = (D.npcLocationBehavior && D.npcLocationBehavior[id] || {})[here];
-      out.push({
-        id: 'talk:' + id,
-        label: '询问' + npc.short + (behavior ? '（' + behavior.action + '）' : ''),
-        kind: 'talk'
-      });
-      out.push({ id: 'interrogate:' + id, label: '质询' + npc.short, kind: 'talk' });
-    });
+    // 对话改由「在场人物」横排按钮进入 NPC 弹窗，动作栏不再列询问/质询。
     // 不在场：给出可前往的位置，避免"找不到人"卡住
     var offered = {};
     out.forEach(function (a) { if (a.id.indexOf('move:') === 0) offered[a.id.slice(5)] = true; });
