@@ -610,6 +610,16 @@
   }
 
   /* ---------- 对话 ---------- */
+  /* 每次询问至少形成两条对话：地点问候（每地点首次）或情境开场 + 本次回答。
+   * 开场白同样经泄密审计，不能越权说出真相。 */
+  var NPC_OPENERS = {
+    victor: ['（他抬眼看了你一下，又低回去。）', '（他把杯子往桌心推了推。）'],
+    elena: ['（她停下手里的动作，看着你。）', '（她侧过身，像是在等一句简短的话。）'],
+    hobbes: ['（他扶了扶眼镜。）', '（他把手里的药箱放稳。）'],
+    ruth: ['（她停下脚步，攥着围裙。）', '（她低声应了一声，等你说下去。）'],
+    sheriff: ['（他抬眼，笔尖悬在本子上。）', '（他把手按在帽檐上，等你开口。）']
+  };
+
   function talkTo(npcId, topicId) {
     var s = G.st;
     if (s.ended) return;
@@ -625,6 +635,7 @@
 
     // 分地点问候：同一 NPC 在不同房间说的第一句话不同，每地点只出现一次
     var behavior = (D.npcLocationBehavior && D.npcLocationBehavior[npcId] || {})[s.location];
+    var opened = false;
     if (behavior && behavior.greet) {
       state.greeted = state.greeted || [];
       if (state.greeted.indexOf(s.location) < 0) {
@@ -632,7 +643,15 @@
         G.seed += 1;
         var g = N.npcLine(npcId, behavior.greet, G.seed);
         push('dialogue', g.text, npc.name);
+        opened = true;
       }
+    }
+    // 非首次问候时补一条情境开场，确保每次询问至少形成两条对话（开场 + 回答）
+    if (!opened) {
+      var pool = NPC_OPENERS[npcId] || ['（他看了你一眼。）'];
+      G.seed += 1;
+      var op = N.npcLine(npcId, N.pick(pool, G.seed), G.seed);
+      push('dialogue', op.text, npc.name);
     }
 
     var topic = null;
@@ -760,8 +779,9 @@
   function deduce(id) {
     var s = G.st;
     if (s.ended) return;
-    var d = D.deductions[id];
-    if (!d) { sys('没有这个推理。'); return; }
+    var d = typeof id === 'string' ? D.deductions[id] : null;
+    if (!d && typeof id === 'object' && id && id.id) d = D.deductions[id.id];
+    if (!d) { sys('这些线索凑不出一条合理的推论。再想想它们之间有没有关系。'); tickIdle(); return; }
     if (C.hasDeduction(s, id)) { sys('这个推论你已经想到了。'); return; }
     var missing = d.requires.filter(function (cid) { return !C.hasClue(s, cid); });
     if (missing.length) {
@@ -779,6 +799,24 @@
     }
     progress();
     sys('（新的推论已在推理栏点亮。用按钮或输入「质询某人」推进调查。）');
+  }
+
+  /* ---------- 推理框：按所选线索集合匹配推理（顺序无关） ---------- */
+  /* 供推理对话框调用：玩家拖入两条以上线索后，判断能否构成一条合理推论。
+   * 优先精确集合；否则取「所需线索全被选中」且所需条数最多的一条（越深越具体）。
+   * 只做确定性匹配，不改变既有 deduce(id) 的解锁语义。 */
+  function matchDeduction(ids) {
+    if (!ids || ids.length < 2) return null;
+    var exact = null, best = null;
+    D.deductionOrder.forEach(function (id) {
+      var d = D.deductions[id];
+      if (!d || !d.requires) return;
+      var all = d.requires.every(function (c) { return ids.indexOf(c) >= 0; });
+      if (!all) return;
+      if (d.requires.length === ids.length && !exact) exact = id;
+      if (!best || d.requires.length > D.deductions[best].requires.length) best = id;
+    });
+    return exact || best;
   }
 
   /* ---------- 使用道具 ---------- */
@@ -1036,7 +1074,7 @@
 
     if (id.indexOf('move:') === 0) moveTo(id.slice(5));
     else if (id.indexOf('talk:') === 0) talkTo(id.slice(5));
-    else if (id.indexOf('interrogate:') === 0) interrogate(id.slice(13));
+    else if (id.indexOf('interrogate:') === 0) interrogate(id.slice(12));
     else if (id.indexOf('deduce:') === 0) deduce(id.slice(7));
     else if (id === 'search') searchRoom();
     else if (id === 'break_door') breakDoor();
@@ -1261,6 +1299,7 @@
     talkTo: talkTo,
     interrogate: interrogate,
     deduce: deduce,
+    matchDeduction: matchDeduction,
     useItem: useItem,
     moveTo: moveTo,
     searchRoom: searchRoom,
