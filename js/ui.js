@@ -173,6 +173,7 @@
       '<div class="npc-dialog" aria-live="polite"></div>' +
       '<div class="npc-options">' +
         '<button class="dlg-option greet" data-act="ask">问候一句</button>' +
+        '<button class="dlg-option probe" data-act="intr">质询 · 施压追问</button>' +
         optionHtml +
       '</div>' +
       '<div class="npc-foot"><button class="dlg-close" data-act="close">结束对话</button></div>'
@@ -200,6 +201,7 @@
         var a = b.getAttribute('data-act');
         if (a === 'close') { closeModal(); return; }
         if (a === 'ask') appendLines(dispatch('talk:' + npcId));
+        else if (a === 'intr') appendLines(dispatch('interrogate:' + npcId));
       });
     });
     Array.prototype.forEach.call(el.modal.querySelectorAll('[data-topic]'), function (b) {
