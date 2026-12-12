@@ -388,6 +388,162 @@ html, body {
 .ded-fail { border-left: 2px solid #8b2f2a; padding-left: 12px; color: #c08a72; font-size: 13px; font-style: italic; }
 .ded-open-btn:disabled { opacity: .35; cursor: not-allowed; }
 
+/* ---------- 顶栏工具按钮（百科 / 菜单） ---------- */
+.topbar-tools { display: flex; gap: 8px; flex: none; }
+.tb-btn {
+  background: transparent;
+  border: 1px solid #3a352b;
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 2px;
+  padding: 6px 12px;
+  cursor: pointer;
+  border-radius: 2px;
+  transition: color .15s, border-color .15s, background .15s;
+}
+.tb-btn:hover { color: var(--gold); border-color: var(--gold); background: #1a1712; }
+
+/* ---------- 台词里的可点线索词 ----------
+ * 高亮不抢戏：底色很淡、下面一条虚线，鼠标移上去才亮起来。
+ * 已记下的线索也保持同一样式——它们是同一种东西，靠点击后的提示区分。 */
+mark.mark-clue {
+  background: rgba(200, 161, 92, .13);
+  color: #e0b877;
+  border-bottom: 1px dashed rgba(200, 161, 92, .55);
+  padding: 0 1px;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+mark.mark-clue:hover,
+mark.mark-clue:focus {
+  background: rgba(200, 161, 92, .3);
+  color: #f0d29a;
+  border-bottom-color: var(--gold);
+  outline: none;
+}
+/* 已记下的线索：弱化成普通文字，去掉下划线与指针，玩家一眼看出不用再点 */
+mark.mark-clue.got {
+  background: rgba(200, 161, 92, .05);
+  color: var(--dim, #9a8f80);
+  border-bottom: none;
+  cursor: default;
+}
+mark.mark-clue.got:hover { background: rgba(200, 161, 92, .05); color: var(--dim, #9a8f80); }
+.entry.check mark.mark-clue { background: none; border-bottom: none; cursor: inherit; }
+
+/* ---------- 主菜单 ---------- */
+.menu-wrap { max-width: 460px; margin: 0 auto; }
+.menu-title {
+  text-align: center;
+  font-size: 21px;
+  letter-spacing: 4px;
+  color: var(--gold);
+  margin-bottom: 4px;
+}
+.menu-sub {
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: 2.4px;
+  color: #6b6355;
+  font-family: Georgia, serif;
+  margin-bottom: 22px;
+}
+.menu-list { display: grid; gap: 9px; }
+.menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: #15130f;
+  border: 1px solid #2f2a22;
+  padding: 11px 15px;
+  cursor: pointer;
+  font-family: var(--serif);
+  color: #bdb098;
+  transition: all .18s;
+}
+.menu-item:hover { border-color: var(--gold); background: #1c1913; }
+.menu-item b { display: block; font-size: 15px; font-weight: 400; letter-spacing: 2px; color: #e2d6bd; }
+.menu-item span { display: block; font-size: 12px; color: #8d8272; margin-top: 2px; line-height: 1.6; }
+.menu-item.quiet { border-color: #26231d; }
+.menu-item.quiet b { color: #8d8272; font-size: 13.5px; }
+.menu-foot {
+  text-align: center;
+  font-size: 11px;
+  color: #5d564a;
+  margin-top: 18px;
+  font-family: Georgia, serif;
+  letter-spacing: 1px;
+}
+.help-list { display: grid; gap: 10px; margin: 16px 0 20px; }
+.help-row { border-left: 2px solid #2f2a22; padding-left: 12px; }
+.help-row b { display: block; font-size: 12.5px; color: var(--gold); letter-spacing: 2px; font-weight: 400; }
+.help-row p { margin: 3px 0 0; font-size: 13px; color: #a89c86; line-height: 1.85; }
+
+/* ---------- 百科 ---------- */
+.codex-head { border-bottom: 1px dotted #2f2b24; padding-bottom: 12px; margin-bottom: 14px; }
+.codex-head h1 { margin-bottom: 3px; }
+.codex-work { display: grid; grid-template-columns: 210px 1fr; gap: 16px; }
+.codex-list { border-right: 1px solid #221f19; padding-right: 12px; }
+.codex-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.codex-tab {
+  background: transparent; border: 1px solid #26231d; color: #6b6355;
+  font: inherit; font-size: 11px; padding: 3px 7px; cursor: pointer; border-radius: 2px;
+}
+.codex-tab:hover { color: var(--gold); border-color: #4a3f2c; }
+.codex-tab.on { color: var(--gold); border-color: var(--gold); background: #1a1712; }
+.codex-items { max-height: 44vh; overflow-y: auto; }
+.codex-items::-webkit-scrollbar { width: 4px; }
+.codex-items::-webkit-scrollbar-thumb { background: #2b2822; }
+.codex-group { margin-bottom: 12px; }
+.codex-group h4 {
+  font-size: 10px; letter-spacing: 2px; color: #5d564a; font-weight: 400; margin: 0 0 5px;
+}
+.codex-item {
+  display: block; width: 100%; text-align: left;
+  background: transparent; border: none; border-left: 2px solid transparent;
+  color: #b3a893; font: inherit; font-size: 13px;
+  padding: 4px 8px; cursor: pointer; line-height: 1.6;
+}
+.codex-item:hover { background: #16140f; color: #e2d6bd; }
+.codex-item.on { border-left-color: var(--gold); color: var(--gold); background: #16140f; }
+.ci-name { display: block; }
+.ci-tag { display: block; font-size: 10.5px; color: #5d564a; margin-top: 1px; }
+.codex-body { min-height: 200px; }
+.codex-empty { color: #6b6355; font-size: 13px; line-height: 2; padding-top: 20px; }
+.codex-empty .dim { font-size: 11.5px; color: #4f4a40; }
+.codex-entry .ce-tag { font-size: 10px; letter-spacing: 3px; color: #6b6355; font-family: Georgia, serif; }
+.codex-entry h2 {
+  font-size: 18px; letter-spacing: 2px; color: #e2d6bd; font-weight: 400; margin: 3px 0 10px;
+}
+.codex-entry p { font-size: 13.5px; color: #a89c86; line-height: 1.95; margin: 0 0 10px; }
+.ce-see { border-top: 1px dotted #2f2b24; margin-top: 14px; padding-top: 10px; }
+.ce-see span { font-size: 10px; letter-spacing: 2px; color: #5d564a; margin-right: 8px; }
+.codex-see {
+  background: #16140f; border: 1px solid #2f2a22; color: #a9bda4;
+  font: inherit; font-size: 11.5px; padding: 3px 9px; margin: 0 6px 6px 0;
+  cursor: pointer; border-radius: 2px;
+}
+.codex-see:hover { border-color: var(--gold); color: #e8dcc4; }
+
+/* 对话窗右上角的「百科」小按钮：绝对定位，不挤占标题行 */
+.npc-head { position: relative; padding-right: 60px; }
+.npc-codex {
+  position: absolute; top: 0; right: 0;
+  background: transparent; border: 1px solid #2f2a22; color: #6b6355;
+  font: inherit; font-size: 11px; letter-spacing: 1px;
+  padding: 3px 8px; cursor: pointer; border-radius: 2px;
+}
+.npc-codex:hover { color: var(--gold); border-color: var(--gold); }
+
+/* 推理执行按钮沿用 .dlg-close 的手感，但用金色强调 */
+.dlg-act {
+  background: #1a1712; border: 1px solid #4a3f2c; color: var(--gold);
+  font: inherit; font-size: 12.5px; padding: 8px 16px; cursor: pointer; border-radius: 2px;
+}
+.dlg-act:hover:not(:disabled) { background: #2a261e; border-color: var(--gold); }
+.dlg-act:disabled { color: #5d564a; border-color: #26231d; cursor: not-allowed; }
+
 /* ================================================================
    响应式适配：平板 / 手机 / 窄屏
    目标：桌面保持双栏沉浸布局；手机上叙事区与侧栏各自滚动、
@@ -459,6 +615,27 @@ html, body {
   .ded-work { grid-template-columns: 1fr; gap: 10px; }
   .ded-clues, .ded-box { min-height: 110px; }
   .ded-clues { max-height: 30vh; }
+
+  /* 百科：目录与正文上下堆叠，目录横向滚动成一条标签带 */
+  .codex-work { grid-template-columns: 1fr; gap: 10px; }
+  .codex-list {
+    border-right: none; border-bottom: 1px solid #221f19;
+    padding-right: 0; padding-bottom: 10px;
+  }
+  .codex-items { max-height: 22vh; }
+  .codex-body { min-height: 150px; }
+  .codex-entry p { font-size: 13px; }
+
+  /* 主菜单：留白收紧，条目本身已够大，不再额外放大 */
+  .menu-title { font-size: 18px; letter-spacing: 3px; }
+  .help-row p { font-size: 12.5px; }
+
+  /* 顶栏重排：第一行「标题 + 工具按钮」，第二行 HUD 四项等宽。
+   * 用 order 把工具按钮提到 HUD 之前，否则 HUD 的 100% 宽度会把它挤到第三行。 */
+  .brand { order: 0; flex: 1; min-width: 0; }
+  .topbar-tools { order: 1; margin-left: auto; }
+  .hud { order: 2; }
+  .tb-btn { padding: 5px 9px; font-size: 11px; letter-spacing: 1px; }
 }
 
 /* 超窄屏微调 */

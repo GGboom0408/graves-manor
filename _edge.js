@@ -1,6 +1,6 @@
 const vm=require('vm'),fs=require('fs');
 const ctx={console,Math,Date,JSON};ctx.window=ctx;ctx.globalThis=ctx;vm.createContext(ctx);
-['js/data/world.js','js/data/characters.js','js/data/items.js','js/data/clues.js','js/data/rooms.js','js/data/npcs.js','js/engine/core.js','js/engine/narrator.js','js/engine/game.js'].forEach(f=>vm.runInContext(fs.readFileSync(f,'utf8'),ctx,{filename:f}));
+['js/data/world.js','js/data/characters.js','js/data/items.js','js/data/clues.js','js/data/rooms.js','js/data/npcs.js','js/engine/core.js','js/engine/narrator.js','js/engine/runtime.js', 'js/engine/dialogue.js', 'js/engine/explore.js', 'js/engine/puzzle.js', 'js/engine/parser.js', 'js/engine/game.js'].forEach(f=>vm.runInContext(fs.readFileSync(f,'utf8'),ctx,{filename:f}));
 const GM=ctx.GM,GAME=GM.game;GM.core.setRng(()=>0.5);
 const D=GM.DATA;
 const chars=['detective','reporter','folklorist'];

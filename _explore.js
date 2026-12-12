@@ -14,7 +14,7 @@ vm.createContext(sandbox);
 [
   'js/data/characters.js', 'js/data/items.js', 'js/data/clues.js',
   'js/data/deductions.js', 'js/data/rooms.js', 'js/data/npcs.js', 'js/data/world.js',
-  'js/engine/core.js', 'js/engine/narrator.js', 'js/engine/game.js'
+  'js/engine/core.js', 'js/engine/narrator.js', 'js/engine/runtime.js', 'js/engine/dialogue.js', 'js/engine/explore.js', 'js/engine/puzzle.js', 'js/engine/parser.js', 'js/engine/game.js'
 ].forEach(f => {
   vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), sandbox, { filename: f });
 });

@@ -51,4 +51,8 @@
     '侦查', '心理学', '话术', '神秘学', '图书馆使用',
     '聆听', '力量', '机械维修', '锁匠', '恐吓', '魅惑', '意志', '智力'
   ];
+
+  /* 身份注册表：菜单按此顺序出卡，新增角色只追加 ID，不改其它文件。
+   * 与 skills/npcOrder/clueOrder 同规：总数从注册表派生，不硬编码。 */
+  GM.DATA.charOrder = ['detective', 'reporter', 'folklorist'];
 })(typeof window !== 'undefined' ? window : globalThis);

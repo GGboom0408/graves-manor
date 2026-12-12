@@ -1,47 +1,16 @@
-/* 启动与角色选择 */
+/* 启动 · 动作分发 · 结算
+ * 界面入口统一走主菜单（js/ui/menu.js 的 UI.openMainMenu）：
+ * home → new → chars → 选身份 → begin(id)。
+ */
 (function (root) {
   'use strict';
   var GM = root.GM;
   var D = GM.DATA, UI = GM.ui, GAME = GM.game;
 
-  function skillLine(ch) {
-    return D.skillOrder.map(function (k) {
-      var v = ch.skills[k];
-      var cls = ch.advantage.indexOf(k) >= 0 ? 'hi' : (ch.weakness === k ? 'lo' : '');
-      return '<span class="' + cls + '">' + k + ' ' + v + '</span>';
-    }).join(' · ');
-  }
-
-  function chooseCharacter() {
-    var picks = ['detective', 'reporter', 'folklorist'].map(function (id, i) {
-      var c = D.characters[id];
-      return '<button class="pick" data-id="' + id + '">' +
-        '<div class="n">' + (i + 1) + ' · ' + UI.esc(c.name) + '</div>' +
-        '<div class="d">' + UI.esc(c.background) + '</div>' +
-        '<div class="s">' + skillLine(c) + '</div>' +
-        '<div class="s">优势 ' + c.advantage.join('、') + '　弱点 ' + c.weakness + '</div>' +
-        '</button>';
-    }).join('');
-
-    UI.openModal(
-      '<h1>格雷夫斯公馆的密室</h1>' +
-      '<div class="tag">THE SEALED ROOM OF GRAVES MANOR · 1926</div>' +
-      '<p>1926 年冬，北部湖区。暴风雪把断头公路封了。格雷夫斯公馆里，晚宴进行到一半，主人离席回书房，四十分钟后，你们撞开了那扇从里面插上的门。</p>' +
-      '<p style="color:#8d8272;font-size:13px">这是一个本格密室 × 克苏鲁的故事。没有胜利，只有四档结局。选择一个身份，开始调查。</p>' +
-      '<div class="picks">' + picks + '</div>'
-    );
-
-    Array.prototype.forEach.call(UI.el.modal.querySelectorAll('.pick'), function (b) {
-      b.addEventListener('click', function () {
-        UI.closeModal();
-        begin(b.getAttribute('data-id'));
-      });
-    });
-  }
-
+  /* 真正开局：清空叙事流后把 start 事件渲染进去 */
   function begin(id) {
     var events = GAME.start(id);
-    UI.el.narrative.innerHTML = '';
+    if (UI.el.narrative) UI.el.narrative.innerHTML = '';
     UI.render(events);
     refresh();
   }
@@ -56,18 +25,10 @@
   }
 
   function act(id) {
-    if (id === 'restart') { UI.closeModal(); chooseCharacter(); return; }
+    if (id === 'restart') { UI.closeModal(); UI.openMainMenu('ingame'); return; }
     if (id === 'open_deduction') { UI.openDeductionModal(); return; }
-    // NPC 弹窗内指定话题询问：talktopic:<npcId>:<topicId>
-    // talkTo 把事件推入队列但不返回；必须 drain() 取出，否则弹窗拿不到对话且事件残留错位。
-    if (id.indexOf('talktopic:') === 0) {
-      var p = id.split(':');
-      GAME.talkTo(p[1], p[2]);
-      var eventsT = GAME.drain();
-      UI.render(eventsT);
-      refresh();
-      return eventsT;
-    }
+    // 弹窗内的动作（talk: / interrogate: / talktopic: / mark: / deduce:）统一交给引擎派发：
+    // doAction 内部会 drain 并返回事件数组，调用后不要再 drain，否则取到的是空队列。
     var events = GAME.doAction(id);
     UI.render(events);
     refresh();
@@ -92,7 +53,10 @@
       '<div class="row"><button class="pick" style="text-align:center;flex:1" id="again">再来一局</button></div>'
     );
     var again = document.getElementById('again');
-    if (again) again.addEventListener('click', function () { UI.closeModal(); chooseCharacter(); });
+    if (again) again.addEventListener('click', function () {
+      UI.closeModal();
+      UI.openMainMenu('home', 'chars');
+    });
   }
 
   function submit(raw) {
@@ -110,8 +74,14 @@
     UI.setDispatcher(act);
     var dedOpen = document.getElementById('ded-open');
     if (dedOpen) dedOpen.addEventListener('click', function () { UI.openDeductionModal(); });
-    chooseCharacter();
+    UI.openMainMenu('home');
   });
 
-  GM.main = { submit: submit, refresh: refresh, begin: begin, chooseCharacter: chooseCharacter };
+  GM.main = {
+    submit: submit,
+    refresh: refresh,
+    begin: begin,
+    // 兼容旧调用：从任何地方想重选身份，都回主菜单的身份页
+    chooseCharacter: function () { UI.openMainMenu('home', 'chars'); }
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
