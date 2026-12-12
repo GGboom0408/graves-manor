@@ -208,6 +208,42 @@ try {
 } catch (e) { uiErr = e; }
 ok(!uiErr, '弹窗打开无异常' + (uiErr ? ' :: ' + uiErr.message : ''));
 
+/* ---------- 7. 话题解锁过滤 + 点击选项触发对话 ---------- */
+section('7. 话题解锁过滤与点击对话');
+ok(G.topicUnlocked && typeof G.topicUnlocked === 'function', '引擎暴露 topicUnlocked');
+const tBolt = D.npcs.victor.topics.filter(t => t.id === 'v_bolt')[0];
+const tLast = D.npcs.victor.topics.filter(t => t.id === 'v_last_seen')[0];
+G.start('detective');
+ok(G.topicUnlocked(tLast) === true, 'req=null 的普通话题初始解锁');
+ok(G.topicUnlocked(tBolt) === false, '需线索+道具的话题初始锁定');
+G.state.clues_known.push('C2_bolt_direction');
+G.state.inventory.push('bolt_fragment');
+ok(G.topicUnlocked(tBolt) === true, '线索+道具齐备后话题解锁');
+
+// 弹窗 DOM：解锁前隐藏锁定话题，解锁后显示
+G.start('detective');
+G.state.location = 'dining'; G.state.npc_states.victor.location = 'dining';
+UI.openNpcModal('victor');
+let mh = getEl('modal').innerHTML;
+ok(mh.indexOf('最后') >= 0, '已解锁话题出现在弹窗（最后）');
+ok(mh.indexOf('插销') < 0, '未解锁话题隐藏（插销不出现在弹窗）');
+G.state.clues_known.push('C2_bolt_direction');
+G.state.inventory.push('bolt_fragment');
+UI.openNpcModal('victor');
+mh = getEl('modal').innerHTML;
+ok(mh.indexOf('插销') >= 0, '解锁后话题出现在弹窗');
+
+// 点击话题选项：dispatcher 必须 drain 出对话（修复 talktopic 分支缺 drain）
+G.start('detective');
+G.state.location = 'dining'; G.state.npc_states.victor.location = 'dining';
+G.drain(); // 清空残留队列
+let clickErr = null, topicEvents = [];
+try { topicEvents = UI.dispatch('talktopic:victor:v_last_seen') || []; }
+catch (e) { clickErr = e; }
+ok(!clickErr, '点击话题选项无异常' + (clickErr ? ' :: ' + clickErr.message : ''));
+ok(dialoguesOf(topicEvents).length >= 2,
+  '点击话题选项产生 ≥2 条对话（实际 ' + dialoguesOf(topicEvents).length + '）');
+
 console.log('\n========================================');
 console.log('通过 ' + pass + ' / ' + (pass + fail));
 if (fail) { console.log('失败 ' + fail); process.exit(1); }
