@@ -14,6 +14,11 @@
      'npcs', 'actions', 'cmd', 'cmd-form', 'overlay', 'modal'].forEach(function (k) {
       el[k] = $(k);
     });
+    if (el.overlay) {
+      el.overlay.addEventListener('click', function (e) {
+        if (e.target === el.overlay) closeModal();
+      });
+    }
   }
 
   var TYPE_CLASS = {
@@ -79,40 +84,41 @@
       : '<li class="dim">尚未确认任何线索</li>';
 
     var here = GM.core.npcsHere(s);
-    el.npcs.innerHTML = here.length
-      ? here.map(function (id) {
-          return '<li class="npc">' + esc(D.npcs[id].name) + '</li>';
-        }).join('')
-      : '<li class="dim">这里只有你</li>';
+    el.npcs.innerHTML = '';
+    if (!here.length) {
+      el.npcs.innerHTML = '<li class="dim">这里只有你</li>';
+    } else {
+      here.forEach(function (id) {
+        var li = document.createElement('li');
+        li.className = 'npc';
+        var b = document.createElement('button');
+        b.className = 'npc-btn';
+        b.type = 'button';
+        b.textContent = D.npcs[id].name;
+        b.addEventListener('click', function () { openNpcModal(id); });
+        li.appendChild(b);
+        el.npcs.appendChild(li);
+      });
+    }
   }
 
-  function renderDeductions(s, handler) {
+  /* 推理栏：只展示已知推理；未知推理（名称、所需线索、数量）一律不可见 */
+  function renderDeductions(s) {
     if (!el.deductions) return;
-    el['ded-count'].textContent = (s.deductions_known || []).length + '/' + D.deductionOrder.length;
+    var known = s.deductions_known || [];
+    el['ded-count'].textContent = known.length + '/' + D.deductionOrder.length;
     el.deductions.innerHTML = '';
-    D.deductionOrder.forEach(function (id) {
+    if (!known.length) {
+      el.deductions.innerHTML = '<li class="dim">还没有形成任何推论</li>';
+      return;
+    }
+    known.forEach(function (id) {
       var d = D.deductions[id];
-      var known = (s.deductions_known || []).indexOf(id) >= 0;
-      var missing = d.requires.filter(function (cid) { return s.clues_known.indexOf(cid) < 0; });
+      if (!d) return;
       var li = document.createElement('li');
-      li.className = 'deduction' + (known ? ' known' : (missing.length ? ' locked' : ' ready'));
-      if (known) {
-        li.innerHTML = '<span class="ded-name">✓ ' + esc(d.name) + '</span>' +
-          '<span class="ded-note">' + d.text.map(esc).join(' ') + '</span>';
-      } else {
-        var btn = document.createElement('button');
-        btn.className = 'ded-btn';
-        btn.textContent = missing.length
-          ? d.name + '（缺 ' + missing.length + ' 条线索）'
-          : '推理：' + d.name;
-        btn.disabled = missing.length > 0;
-        if (missing.length) {
-          btn.title = '还缺：' + missing.map(function (cid) { return D.clues[cid].name; }).join('、');
-        } else {
-          btn.addEventListener('click', function () { handler('deduce:' + id); });
-        }
-        li.appendChild(btn);
-      }
+      li.className = 'deduction known';
+      li.innerHTML = '<span class="ded-name">✓ ' + esc(d.name) + '</span>' +
+        '<span class="ded-note">' + d.text.map(esc).join(' ') + '</span>';
       el.deductions.appendChild(li);
     });
   }
@@ -141,10 +147,178 @@
     el.modal.innerHTML = '';
   }
 
+  /* 由 main.js 注入的动作分发器：执行动作 → 渲染叙事 → 刷新面板，返回事件数组 */
+  var ACT = null;
+  function setDispatcher(fn) { ACT = fn; }
+  function dispatch(id) { return ACT ? ACT(id) : []; }
+
+  /* ---------- NPC 对话弹窗 ---------- */
+  /* 每次询问都在此窗口内展示引擎产生的对话（询问会生成两条对话）。 */
+  function openNpcModal(npcId) {
+    var s = GM.game.state;
+    if (!s || !D.npcs[npcId]) return;
+    var npc = D.npcs[npcId];
+    var behavior = (D.npcLocationBehavior && D.npcLocationBehavior[npcId] || {})[s.location];
+    var action = behavior ? behavior.action : '站在那里。';
+
+    var topicHtml = (npc.topics || []).map(function (t, i) {
+      var label = t.name || (t.keys && t.keys[0]) || ('话题 ' + (i + 1));
+      return '<button class="dlg-topic" data-topic="' + esc(t.id) + '">' + esc(label) + '</button>';
+    }).join('');
+
+    openModal(
+      '<div class="npc-head">' +
+        '<div class="npc-title">' + esc(npc.name) + '</div>' +
+        '<div class="npc-action">' + esc(action) + '</div>' +
+      '</div>' +
+      '<div class="npc-dialog" aria-live="polite"></div>' +
+      '<div class="npc-tools">' +
+        '<button class="dlg-act" data-act="ask">询问</button>' +
+        '<button class="dlg-act" data-act="intr">质询</button>' +
+      '</div>' +
+      (topicHtml ? '<div class="npc-topics"><span class="lbl">可以问：</span>' + topicHtml + '</div>' : '') +
+      '<div class="npc-foot"><button class="dlg-close" data-act="close">结束对话</button></div>'
+    );
+
+    function appendLines(events) {
+      var box = el.modal.querySelector('.npc-dialog');
+      if (!box) return;
+      (events || []).forEach(function (e) {
+        if (e.type === 'player') return;
+        var line = document.createElement('div');
+        line.className = 'dlg-line ' + (e.type || 'narr');
+        var html = '';
+        if (e.type === 'dialogue' && e.who) html += '<span class="who">' + esc(e.who) + '</span>';
+        html += '<p>' + (e.type === 'check' ? (e.body || '') : esc(e.body || '')) + '</p>';
+        line.innerHTML = html;
+        box.appendChild(line);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+
+    Array.prototype.forEach.call(el.modal.querySelectorAll('[data-act]'), function (b) {
+      b.addEventListener('click', function () {
+        var a = b.getAttribute('data-act');
+        if (a === 'close') { closeModal(); return; }
+        if (a === 'ask') appendLines(dispatch('talk:' + npcId));
+        else if (a === 'intr') appendLines(dispatch('interrogate:' + npcId));
+      });
+    });
+    Array.prototype.forEach.call(el.modal.querySelectorAll('[data-topic]'), function (b) {
+      b.addEventListener('click', function () {
+        appendLines(dispatch('talktopic:' + npcId + ':' + b.getAttribute('data-topic')));
+      });
+    });
+  }
+
+  /* ---------- 推理对话框 ---------- */
+  /* 左：已知线索（可拖入/点击加入）；右：推理框。拖入≥2条线索后点「推理」，
+   * 引擎按线索集合匹配一条合理推论；不相干则显示推理失败。 */
+  function openDeductionModal() {
+    var s = GM.game.state;
+    if (!s) return;
+    var clues = (s.clues_known || []).map(function (id) { return D.clues[id]; }).filter(Boolean);
+    var leftHtml = clues.length
+      ? clues.map(function (c) {
+          return '<div class="ded-clue" draggable="true" data-cid="' + esc(c.id) + '" title="' + esc(c.text) + '">' +
+            esc(c.name) + '</div>';
+        }).join('')
+      : '<div class="dim">还没有已知线索</div>';
+
+    openModal(
+      '<h1>推理</h1>' +
+      '<div class="tag">把两条或以上的线索拖进右侧推理框</div>' +
+      '<div class="ded-work">' +
+        '<div class="ded-col"><h4>已知线索</h4><div class="ded-clues">' + leftHtml + '</div></div>' +
+        '<div class="ded-col"><h4>推理框</h4><div class="ded-box" id="ded-box"><span class="ded-placeholder">把线索拖到这里</span></div></div>' +
+      '</div>' +
+      '<div class="ded-result" id="ded-result"></div>' +
+      '<div class="npc-foot">' +
+        '<button class="dlg-act" id="ded-run" disabled>推理</button>' +
+        '<button class="dlg-close" data-act="close">关闭</button>' +
+      '</div>'
+    );
+
+    var box = el.modal.querySelector('#ded-box');
+    var result = el.modal.querySelector('#ded-result');
+    var runBtn = el.modal.querySelector('#ded-run');
+    var selected = [];
+
+    function refreshBox() {
+      box.innerHTML = '';
+      if (!selected.length) {
+        box.innerHTML = '<span class="ded-placeholder">把线索拖到这里</span>';
+        runBtn.disabled = true;
+        return;
+      }
+      selected.forEach(function (cid) {
+        var chip = document.createElement('div');
+        chip.className = 'ded-chip';
+        chip.innerHTML = esc(D.clues[cid].name) + '<span class="x" title="移除">×</span>';
+        chip.setAttribute('data-cid', cid);
+        chip.addEventListener('click', function () {
+          selected = selected.filter(function (x) { return x !== cid; });
+          refreshBox();
+        });
+        box.appendChild(chip);
+      });
+      runBtn.disabled = selected.length < 2;
+    }
+
+    function addClue(cid) {
+      if (!cid || !D.clues[cid] || selected.indexOf(cid) >= 0) return;
+      selected.push(cid);
+      result.innerHTML = '';
+      refreshBox();
+    }
+
+    Array.prototype.forEach.call(el.modal.querySelectorAll('.ded-clue'), function (c) {
+      var cid = c.getAttribute('data-cid');
+      c.addEventListener('click', function () { addClue(cid); });
+      c.addEventListener('dragstart', function (e) {
+        e.dataTransfer.setData('text/plain', cid);
+        e.dataTransfer.effectAllowed = 'copy';
+      });
+    });
+    box.addEventListener('dragover', function (e) {
+      e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+      if (box.classList) box.classList.add('over');
+    });
+    box.addEventListener('dragleave', function () {
+      if (box.classList) box.classList.remove('over');
+    });
+    box.addEventListener('drop', function (e) {
+      e.preventDefault();
+      if (box.classList) box.classList.remove('over');
+      addClue(e.dataTransfer.getData('text/plain'));
+    });
+
+    runBtn.addEventListener('click', function () {
+      if (selected.length < 2) return;
+      var did = GM.game.matchDeduction(selected);
+      if (did) {
+        var d = D.deductions[did];
+        dispatch('deduce:' + did);
+        result.innerHTML = '<div class="ded-ok"><b>推理成立 · ' + esc(d.name) + '</b>' +
+          d.text.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</div>';
+      } else {
+        dispatch('deduce:');
+        result.innerHTML = '<div class="ded-fail">推理失败。这些线索之间看不出合理的联系，再换一种组合试试。</div>';
+      }
+      selected = [];
+      refreshBox();
+    });
+    Array.prototype.forEach.call(el.modal.querySelectorAll('[data-act="close"]'), function (b) {
+      b.addEventListener('click', function () { closeModal(); });
+    });
+  }
+
   GM.ui = {
     init: init, render: render, renderHud: renderHud,
     renderPanel: renderPanel, renderDeductions: renderDeductions, renderActions: renderActions,
     openModal: openModal, closeModal: closeModal,
+    openNpcModal: openNpcModal, openDeductionModal: openDeductionModal,
+    setDispatcher: setDispatcher, dispatch: dispatch,
     el: el, esc: esc
   };
 })(typeof window !== 'undefined' ? window : globalThis);
