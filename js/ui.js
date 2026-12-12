@@ -86,18 +86,15 @@
     var here = GM.core.npcsHere(s);
     el.npcs.innerHTML = '';
     if (!here.length) {
-      el.npcs.innerHTML = '<li class="dim">这里只有你</li>';
+      el.npcs.innerHTML = '<span class="dim">这里只有你</span>';
     } else {
       here.forEach(function (id) {
-        var li = document.createElement('li');
-        li.className = 'npc';
         var b = document.createElement('button');
         b.className = 'npc-btn';
         b.type = 'button';
         b.textContent = D.npcs[id].name;
         b.addEventListener('click', function () { openNpcModal(id); });
-        li.appendChild(b);
-        el.npcs.appendChild(li);
+        el.npcs.appendChild(b);
       });
     }
   }
@@ -153,7 +150,8 @@
   function dispatch(id) { return ACT ? ACT(id) : []; }
 
   /* ---------- NPC 对话弹窗 ---------- */
-  /* 每次询问都在此窗口内展示引擎产生的对话（询问会生成两条对话）。 */
+  /* 弹窗内是「对话选项」列表：开场询问 + 各具体话题。点任一选项，把引擎产生的
+   * 对话（询问固定两条）追加到上方对话窗；不会剧透未知线索。 */
   function openNpcModal(npcId) {
     var s = GM.game.state;
     if (!s || !D.npcs[npcId]) return;
@@ -161,9 +159,10 @@
     var behavior = (D.npcLocationBehavior && D.npcLocationBehavior[npcId] || {})[s.location];
     var action = behavior ? behavior.action : '站在那里。';
 
-    var topicHtml = (npc.topics || []).map(function (t, i) {
-      var label = t.name || (t.keys && t.keys[0]) || ('话题 ' + (i + 1));
-      return '<button class="dlg-topic" data-topic="' + esc(t.id) + '">' + esc(label) + '</button>';
+    // 每个话题做成一个对话选项；标签用首个口语关键词，既自然又不剧透答案。
+    var optionHtml = (npc.topics || []).map(function (t, i) {
+      var label = t.name || (t.keys && t.keys[0]) || ('聊聊 ' + (i + 1));
+      return '<button class="dlg-option" data-topic="' + esc(t.id) + '">' + esc(label) + '</button>';
     }).join('');
 
     openModal(
@@ -172,11 +171,10 @@
         '<div class="npc-action">' + esc(action) + '</div>' +
       '</div>' +
       '<div class="npc-dialog" aria-live="polite"></div>' +
-      '<div class="npc-tools">' +
-        '<button class="dlg-act" data-act="ask">询问</button>' +
-        '<button class="dlg-act" data-act="intr">质询</button>' +
+      '<div class="npc-options">' +
+        '<button class="dlg-option greet" data-act="ask">问候一句</button>' +
+        optionHtml +
       '</div>' +
-      (topicHtml ? '<div class="npc-topics"><span class="lbl">可以问：</span>' + topicHtml + '</div>' : '') +
       '<div class="npc-foot"><button class="dlg-close" data-act="close">结束对话</button></div>'
     );
 
@@ -196,12 +194,12 @@
       box.scrollTop = box.scrollHeight;
     }
 
+    // 问候：询问会固定产生两条对话；话题：按话题定向询问。
     Array.prototype.forEach.call(el.modal.querySelectorAll('[data-act]'), function (b) {
       b.addEventListener('click', function () {
         var a = b.getAttribute('data-act');
         if (a === 'close') { closeModal(); return; }
         if (a === 'ask') appendLines(dispatch('talk:' + npcId));
-        else if (a === 'intr') appendLines(dispatch('interrogate:' + npcId));
       });
     });
     Array.prototype.forEach.call(el.modal.querySelectorAll('[data-topic]'), function (b) {
