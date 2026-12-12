@@ -83,17 +83,20 @@ const ROUTE = {
 function goTo(target) {
   const st = GAME.state;
   const BACK = { upstairs: ['hall'], storage: ['upstairs'], dining: ['hall'],
-    parlor: ['hall'], study: ['hall'], kitchen: ['hall'], cellar: ['kitchen'] };
+    parlor: ['hall'], study: ['hall'], kitchen: ['hall'], cellar: ['kitchen'],
+    attic: ['upstairs'], chapel: ['cellar'] };
   let guard = 0;
   while (st.location !== target && guard++ < 12) {
     const cur = st.location;
     if (cur === 'hall') {
       const fwd = { upstairs: ['upstairs'], storage: ['upstairs', 'storage'],
         dining: ['dining'], parlor: ['parlor'], study: ['study'],
-        kitchen: ['kitchen'], cellar: ['kitchen', 'cellar'] }[target];
+        kitchen: ['kitchen'], cellar: ['kitchen', 'cellar'],
+        attic: ['upstairs', 'attic'], chapel: ['kitchen', 'cellar', 'chapel'],
+        dumbwaiter: ['upstairs', 'storage', 'dumbwaiter'] }[target];
       if (!fwd) break;
       for (const hop of fwd) { if (st.location === target) break; GAME.moveTo(hop); }
-      break;
+      if (st.location === target) break;
     }
     const back = BACK[cur];
     if (!back) break;
@@ -143,10 +146,16 @@ ok(Object.keys(D.characters).length === 3, '角色卡 3 张');
   ok(vals.every(v => v >= 20 && v <= 80), id + ' 技能值在合理区间');
 });
 
-ok(Object.keys(D.clues).length === 12, '线索 C1–C12 共 12 条');
+const tier = D.clueTier || { core: Object.keys(D.clues), uncanny: [] };
+ok(tier.core.length === 12, '核心线索 C1–C12 共 12 条', tier.core.length);
+ok(tier.uncanny.length === 6, '异常层线索 6 条', tier.uncanny.length);
+ok(tier.core.concat(tier.uncanny).every(id => !!D.clues[id]), '线索分层表引用的 id 全部存在');
 let twoPath = 0;
-Object.values(D.clues).forEach(c => { if (c.pathA && c.pathB) twoPath++; });
-ok(twoPath === 12, '每条线索都有两条获取路径', twoPath + '/12');
+tier.core.forEach(id => { const c = D.clues[id]; if (c.pathA && c.pathB) twoPath++; });
+ok(twoPath === 12, '核心线索每条都有两条获取路径', twoPath + '/12');
+let uncannyTwoPath = 0;
+tier.uncanny.forEach(id => { const c = D.clues[id]; if (c.pathA && c.pathB) uncannyTwoPath++; });
+ok(uncannyTwoPath === 6, '异常层线索每条都有两条获取路径', uncannyTwoPath + '/6');
 
 ok(Object.keys(D.npcs).length === 5, 'NPC 5 名（含警长）');
 ['victor', 'elena', 'hobbes', 'ruth'].forEach(id => {
@@ -615,10 +624,63 @@ section('13. 全线索可达性');
   if (st.npc_states.sheriff.arrived) GAME.searchRoom();
 
   const got = st.clues_known.length;
-  ok(got >= 12, '单局可稳定获得全部 12 条线索', got + '/' + D.clueOrder.length);
-  notes.push('全线索扫描：取得 ' + got + ' 条 → ' + st.clues_known.join(', '));
-  const missing = D.clueOrder.filter(id => !C.hasClue(st, id));
-  if (missing.length) notes.push('未取得：' + missing.join(', '));
+  ok(got >= 12, '单局可稳定获得全部 12 条核心线索', got + '/' + D.clueTier.core.length);
+  const coreMissing = D.clueTier.core.filter(id => !C.hasClue(st, id));
+  ok(coreMissing.length === 0, '核心线索零缺失', coreMissing.join(',') || '无');
+  notes.push('核心线索扫描：取得 ' + (12 - coreMissing.length) + '/12');
+})();
+
+/* 13b. 异常层全条可达（独立一局，专走新房间） */
+section('13b. 异常层线索可达性');
+
+(function () {
+  forceRng('success');
+  GAME.start('folklorist');
+  const st = GAME.state;
+
+  // C14 门厅地砖
+  GAME.moveTo('hall');
+  GAME.searchRoom();
+  // C13 餐厅镇静剂
+  GAME.moveTo('dining');
+  GAME.searchRoom();
+  // C16 厨房咸水（首轮开楼梯，次轮尝水）
+  GAME.moveTo('hall'); GAME.moveTo('kitchen');
+  GAME.searchRoom();
+  GAME.searchRoom();
+  // C15 阁楼合影：二楼取钥匙 → 上楼
+  GAME.moveTo('hall'); GAME.moveTo('dining'); GAME.moveTo('upstairs');
+  GAME.searchRoom();
+  ok(goTo('attic'), '可到阁楼（取钥匙后）');
+  GAME.searchRoom();
+  // C17 阁楼贴墙聆听
+  GAME.searchRoom();
+  // C18 礼拜堂赞美诗：地下室 → 礼拜堂
+  ok(goTo('cellar'), '可到地下室');
+  ok(goTo('chapel'), '可到礼拜堂');
+  GAME.searchRoom();
+  GAME.searchRoom();
+
+  const unc = D.clueTier.uncanny;
+  const uncMissing = unc.filter(id => !C.hasClue(st, id));
+  ok(uncMissing.length === 0, '异常层线索全部可达',
+    unc.filter(id => C.hasClue(st, id)).length + '/' + unc.length + (uncMissing.length ? ' 缺 ' + uncMissing.join(',') : ''));
+  notes.push('异常层扫描：' + st.clues_known.filter(id => unc.indexOf(id) >= 0).join(', '));
+
+  // C13 走餐厅路径补上
+  forceRng('success');
+  GAME.start('folklorist');
+  const st2 = GAME.state;
+  GAME.moveTo('hall'); GAME.moveTo('dining');
+  GAME.searchRoom();
+  ok(C.hasClue(st2, 'C13_sedative_dosed'), '餐厅搜查拿到 C13 镇静剂线索');
+
+  // 能力：C14 + C17 齐 → 灵视
+  const st3 = GAME.state;
+  C.addClue(st3, 'C14_hall_symbol');
+  C.addClue(st3, 'C17_cavity_breath');
+  GAME.refreshAbilities();
+  ok(st3.abilities_known.indexOf('second_sight') >= 0, '线索齐备自动点亮灵视');
 })();
 
 /* =========================================================
