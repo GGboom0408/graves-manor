@@ -142,8 +142,51 @@
     study: '书房的门是从里面插上的。你们撞了三次才撞开。',
     storage: '储藏室在二楼走廊尽头。挂锁挂在门鼻上，锁扣上有几道浅浅的划痕。',
     dumbwaiter: '井道很窄，只够一个人侧身下去。铁梯的横档间距不均，像是后来补的。',
-    cellar: '地下室的门在厨房后面。木门，插闩，闩上有一层浮灰。'
+    cellar: '地下室的门在厨房后面。木门，插闩，闩上有一层浮灰。',
+    attic: '阁楼的门在二楼走廊尽头，挂锁。钥匙转了两圈才开，锁芯里有沙。',
+    chapel: '礼拜堂比地下室更往里，门楣低得几乎要低头。门是从里面抵住的，抵门的长凳只有一条腿还立着。'
   };
+
+  /* ---------- 探索层能力（§ 克苏鲁层） ----------
+   * 能力由「探索层线索的组合」自动解锁，不占行动位：
+   *   requires 全部持有即点亮，once 表示整局只能用一次。
+   *   skillBonus 加成到检定技能值；reveal 触发额外感官描述。
+   */
+  GM.DATA.abilities = {
+    second_sight: {
+      id: 'second_sight', name: '灵视',
+      desc: '你开始看见那些“不太对”的细节：门缝的方向、灰的落法、影子的滞涩。',
+      requires: ['C14_hall_symbol', 'C17_cavity_breath'],
+      skillBonus: { '神秘学': 15 },
+      reveal: [
+        '你注意到门缝下的灰是往里堆的——风进不来，是里面的东西在吸。',
+        '墙面上有一层极薄的水汽，只在你背后那面墙上有。'
+      ]
+    },
+    cold_reading: {
+      id: 'cold_reading', name: '冷读',
+      desc: '你学会先看手，再听嘴。人撒谎的时候，手会比嘴早半拍。',
+      requires: ['C13_sedative_dosed', 'C9_elena_affair'],
+      skillBonus: { '心理学': 15, '话术': 10 },
+      reveal: [
+        '你发现每个人说话时都会先看一眼门的方向——包括你自己。',
+        '桌上有四只杯子，五个人坐过。'
+      ]
+    },
+    tide_breath: {
+      id: 'tide_breath', name: '潮息',
+      desc: '你学会了在那口气来的时候不呼吸。整局一次，可以挡下一次理智损失。',
+      requires: ['C16_tide_smell', 'C18_chapel_hymn'],
+      once: true,
+      skillBonus: { '意志': 10 },
+      reveal: [
+        '你听见自己的呼吸和房子的呼吸错开了半拍，然后你把它调了回去。',
+        '咸味在你舌根停了一下，像有人在你耳边说了个词。'
+      ]
+    }
+  };
+
+  GM.DATA.abilityOrder = ['second_sight', 'cold_reading', 'tide_breath'];
 
   /* 分析瘫痪推动事件（§9.3） */
   GM.DATA.nudges = [
