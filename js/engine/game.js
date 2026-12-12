@@ -65,7 +65,11 @@
     G._flags[k] = v;
   }
 
-  function progress() { G.st._counters.idle_turns = 0; }
+  function progress() {
+    G.st._counters.idle_turns = 0;
+    // 线索发生变化后复查能力：能力和线索同源，不需要玩家额外操作
+    refreshAbilities();
+  }
 
   function tickIdle() {
     G.st._counters.idle_turns += 1;
@@ -74,6 +78,51 @@
       G.seed += 1;
       danger(N.nudge(G.seed));
     }
+  }
+
+  /* ---------- 理智损失统一出口 ----------
+   * core.loseSan 接收的是数值；这里负责掷骰、把事件推给玩家、并在归零时收局。
+   * 探索层的所有 SAN 代价都走这里，避免各分支各写一套漏掉"归零"判定。 */
+  function sanLoss(dice, reason) {
+    var s = G.st;
+    // 潮息：整局一次，挡下一次理智损失（一次性消耗）
+    if (s.abilities_known && s.abilities_known.indexOf('tide_breath') >= 0 && !s.tide_breath_used) {
+      s.tide_breath_used = true;
+      narr('那口气来的时候你没有呼吸。它从你身边过去，什么也没带走。');
+      push('check', '潮息 · 挡下理智损失（已用）');
+      return [];
+    }
+    var events = C.loseSan(s, C.parseDice(dice), reason);
+    events.forEach(function (e) {
+      if (e.type === 'san') push('check', '理智 ' + e.before + ' → ' + e.after + '（-' + e.amount + '）');
+      if (e.type === 'insanity') {
+        danger('【临时疯狂】' + e.insanity.name + '：' + e.insanity.text);
+        push('sys', '（持续到本幕结束）');
+      }
+      if (e.type === 'denial') sys('你拒绝理解刚才发生的事。');
+      if (e.type === 'san_zero') endGame('san_zero');
+    });
+    return events;
+  }
+
+  /* ---------- 探索层能力解锁 ----------
+   * 能力不占行动位：每次线索变化后静默复查，凑齐 requires 就点亮并播一次揭示。
+   * 已点亮的能力记在 st.abilities_known，供 UI 与检定加成读取。 */
+  function refreshAbilities() {
+    var s = G.st;
+    if (!D.abilityOrder) return;
+    D.abilityOrder.forEach(function (id) {
+      var ab = D.abilities[id];
+      if (!ab) return;
+      if (s.abilities_known.indexOf(id) >= 0) return;
+      if (!C.hasAll(s, ab.requires)) return;
+      s.abilities_known.push(id);
+      G.seed += 1;
+      push('sys', '【能力】' + ab.name + '：' + ab.desc);
+      narr(N.pick(ab.reveal, G.seed));
+      // 直接清空闲计数，不能再调 progress()（progress → refreshAbilities 会递归）
+      s._counters.idle_turns = 0;
+    });
   }
 
   function reqMet(req) {
@@ -185,6 +234,17 @@
       if (G.st.location === 'kitchen') { flag('cellar_found', true); }
       else return { ok: false, why: '你还没找到通往地下室的路。' };
     }
+    // 阁楼：二楼走廊尽头那扇挂锁的门，钥匙在空相框背板里
+    if (roomId === 'attic') {
+      if (!C.hasItem(G.st, 'attic_key')) {
+        return { ok: false, why: '走廊尽头那扇门挂着锁。你还没有钥匙。' };
+      }
+    }
+    // 礼拜堂：在地下室更往里，进过地下室才看得见那道门楣
+    if (roomId === 'chapel' && !flag('chapel_found')) {
+      if (G.st.location === 'cellar') flag('chapel_found', true);
+      else return { ok: false, why: '你还没找到通往礼拜堂的路。' };
+    }
     return { ok: true };
   }
 
@@ -216,12 +276,22 @@
     if (roomId === 'dumbwaiter' && s.phenomenon_level >= 3) {
       danger('井壁上有指甲刮过的声音，一下一下，和你心跳同拍。');
     }
-    if (roomId === 'cellar') {
-      narr('墙角有一块刻着纹路的铜片，和一小堆灰。地面有粉笔画出的圆环，缺口大约一掌宽。');
-    }
     if (roomId === 'storage' && s.phenomenon_level >= 2) {
       danger('锁还挂着。可是最下面那摞箱子的位置，和你上次看到的不一样。');
       s.rooms.storage.boxes_moved = true;
+    }
+    if (roomId === 'attic') {
+      if (s.phenomenon_level >= 2) {
+        danger('你直不起腰。屋脊上有一道影子，比你矮，比你宽，正对着你慢慢站起来。');
+      } else {
+        narr('阁楼里只有你的脚步和木头的声音。');
+      }
+    }
+    if (roomId === 'chapel') {
+      narr('礼拜堂里没有风，可你手里的火苗一直往一个方向偏。');
+      if (s.phenomenon_level >= 3) {
+        danger('供台上的铜环在你进门那一刻响了一声，像被谁从内侧敲了一下。');
+      }
     }
     if (roomId === 'hall') {
       narr('门厅里，警长站在正门边，帽子上还有雪。');
@@ -255,7 +325,9 @@
       case 'hall': return searchHall();
       case 'kitchen': return searchKitchen();
       case 'upstairs': return searchUpstairs();
+      case 'attic': return searchAttic();
       case 'cellar': return searchCellar();
+      case 'chapel': return searchChapel();
       case 'dumbwaiter': return searchDumbwaiter();
       default: sys('这里没什么可查的。');
     }
@@ -306,19 +378,35 @@
 
   function searchDining() {
     var s = G.st;
-    if (flag('dining_searched')) { narr('桌上的东西还是那些。'); tickIdle(); return; }
-    flag('dining_searched', true);
-    narr('埃德加的酒杯在桌布上压出一个湿圈，圈里有细小的白色沉淀。');
-    var res = pushCheck(C.check(s, '侦查', 'regular'), '检查酒杯');
-    if (res.success) {
-      narr('沉淀没有完全化开——是镇静剂，剂量不小。他离席的时候，药已经起效了。');
-      sys('【记录】埃德加离席前已被下了镇静剂。');
-      progress();
-    } else {
+    // 第一轮：酒杯里的沉淀 → C13
+    if (!flag('dining_searched')) {
+      flag('dining_searched', true);
+      narr('埃德加的酒杯在桌布上压出一个湿圈，圈里有细小的白色沉淀。');
+      var res = pushCheck(C.check(s, '侦查', 'regular'), '检查酒杯');
+      if (res.success) {
+        narr('沉淀没有完全化开——是镇静剂，剂量不小。他离席的时候，药已经起效了。');
+        var c13 = C.addClue(s, 'C13_sedative_dosed');
+        if (c13) sys('【线索】' + c13.name + '：' + c13.text);
+        narr('银餐具摆得整整齐齐，只有一把餐刀被放反了。');
+        progress();
+        return;
+      }
       narr('你看了很久，说不清那是什么。也许只是水垢。');
+      narr('银餐具摆得整整齐齐，只有一把餐刀被放反了。');
       tickIdle();
+      return;
     }
-    narr('银餐具摆得整整齐齐，只有一把餐刀被放反了。');
+    // 第二轮：餐具数与在座人数对不上
+    if (!flag('dining_second')) {
+      flag('dining_second', true);
+      narr('你数了一遍餐具。五个人用过餐，桌上却有六副，多出来的那副摆在壁炉这一侧，干干净净。');
+      narr('壁炉这一侧的椅子被挪开过，地毯上留下四个浅坑，间距比椅子腿宽。');
+      narr('那把放反的餐刀，刀尖对着的不是任何一个座位，是壁炉。');
+      progress();
+      return;
+    }
+    narr('桌上的东西还是那些。酒杯的湿圈已经干了，边缘留下一圈更深的痕。');
+    tickIdle();
   }
 
   function searchParlor() {
@@ -349,6 +437,17 @@
       }
       narr('他的徽章在灯下反了一下光，你没看清。');
     }
+    if (!C.hasClue(s, 'C14_hall_symbol')) {
+      var g = pushCheck(C.check(s, '侦查', 'regular'), '检查门厅地砖');
+      if (g.success) {
+        narr('第三块地砖的缝里嵌着一层灰，被人来回踩过，踩出了一个环。环是断的，缺口正对着书房的门。');
+        var c14 = C.addClue(s, 'C14_hall_symbol');
+        if (c14) sys('【线索】' + c14.name + '：' + c14.text);
+        progress();
+        return;
+      }
+      narr('地砖缝里有些灰，看不出名堂。');
+    }
     narr('衣帽架上挂着一件还带雪水的男式大衣，不是埃德加的尺寸。挂钟停着，指针指着十一点零七分。');
     tickIdle();
   }
@@ -360,16 +459,96 @@
       narr('厨房后面有一扇木门，插闩，闩上有一层浮灰。拉开是往下的楼梯。');
       push('sys', '【发现】通往地下室的楼梯已开启。');
       progress();
-    } else {
-      narr('灶上的水壶还温着。挂钩上少了一串钥匙。洗碗池里泡着两只杯子。');
-      tickIdle();
+      return;
     }
+    narr('灶上的水壶还温着。挂钩上少了一串钥匙。洗碗池里泡着两只杯子。');
+    if (!C.hasClue(s, 'C16_tide_smell')) {
+      var res = pushCheck(C.check(s, '侦查', 'regular'), '尝水槽里的水');
+      if (res.success) {
+        narr('你用手指蘸了一下池里的水，放进嘴里——咸的。不是硬水的涩，是海水的咸。');
+        narr('公馆离海四十英里。后门被雪堵了三天，没有人出去过。');
+        var c16 = C.addClue(s, 'C16_tide_smell');
+        if (c16) sys('【线索】' + c16.name + '：' + c16.text);
+        progress();
+        return;
+      }
+      narr('水是凉的。你说不出别的。');
+    }
+    // 第三轮：已经知道是海水了，可以装一瓶带走
+    if (C.hasClue(s, 'C16_tide_smell') && !C.hasItem(s, 'tide_vial')) {
+      narr('池底沉着一只拇指大的玻璃瓶，蜡封的，不知道是谁留下的。');
+      narr('你把瓶里的水倒掉，重新灌满池里的水，再把蜡按回去。');
+      C.addItem(s, 'tide_vial');
+      sys('【获得】' + D.items.tide_vial.name);
+      progress();
+      return;
+    }
+    tickIdle();
   }
 
   function searchUpstairs() {
+    var s = G.st;
     narr('走廊尽头有一扇挂锁的门。客房 A 的门半开着，床铺整齐，没人睡过。');
     narr('地毯上有一条被踩得发白的路，从楼梯口一直通向那扇挂锁的门。');
     narr('墙上挂着一排家庭照片，最右边那个相框是空的。');
+
+    // 空相框：先是诡异细节，再看就能摸到钥匙
+    if (!flag('upstairs_frame_checked')) {
+      flag('upstairs_frame_checked', true);
+      narr('你取下那个空相框。背面贴着一张纸条，写着“别让她上来”。相框背板的夹层里有一把铁钥匙。');
+      if (!C.hasItem(s, 'attic_key')) {
+        C.addItem(s, 'attic_key');
+        sys('【获得】' + D.items.attic_key.name);
+      }
+      flag('attic_open', true);
+      push('sys', '【发现】阁楼的挂锁可以打开了。');
+      progress();
+      return;
+    }
+    // 探索层线索：空相框 + 手抄本 → C15
+    if (!C.hasClue(s, 'C15_attic_photo')) {
+      if (C.hasItem(s, 'edgar_notes')) {
+        narr('你翻到手抄本夹着的那页纸。上面抄着五个名字，第六行被涂掉了，涂痕的形状和相框背后的胶印一样。');
+        var c15 = C.addClue(s, 'C15_attic_photo');
+        if (c15) sys('【线索】' + c15.name + '：' + c15.text);
+        progress();
+        return;
+      }
+      narr('空相框比别的都轻。你把手指伸到背板后面，摸到一层干掉的胶。');
+    }
+    tickIdle();
+  }
+
+  function searchAttic() {
+    var s = G.st, ra = s.rooms.attic;
+    if (!flag('attic_open')) { sys('挂锁还锁着。'); tickIdle(); return; }
+    if (!ra.searched) {
+      ra.searched = true;
+      narr('阁楼很低，得弯着腰。箱子摞到屋脊，蒙着一层灰，只有最里面那口箱子被人挪开过。');
+      narr('墙上钉着一排合影。最右边那张，五个人站成一排，第六个人的位置只剩一片空白，边缘有指甲刮过的白痕。');
+      var c15 = C.addClue(s, 'C15_attic_photo');
+      if (c15) sys('【线索】' + c15.name + '：' + c15.text);
+      progress();
+      return;
+    }
+    if (!ra.listening_done) {
+      ra.listening_done = true;
+      narr('你把耳朵贴在山墙上。风声之外还有一层更慢的动静，像有人在墙里侧着身子呼吸。');
+      var res = pushCheck(C.check(s, '聆听', 'regular'), '听墙里的声音');
+      if (res.success) {
+        narr('那口气的节奏是四拍一停。你数到第三次的时候，它跟着你数错了一拍。');
+        if (!C.hasClue(s, 'C17_cavity_breath')) {
+          var c17 = C.addClue(s, 'C17_cavity_breath');
+          if (c17) sys('【线索】' + c17.name + '：' + c17.text);
+        }
+        progress();
+        return;
+      }
+      narr('只有风。你听不出别的。');
+      tickIdle();
+      return;
+    }
+    narr('箱子、灰尘、被刮花的那张脸。');
     tickIdle();
   }
 
@@ -383,7 +562,59 @@
       progress();
       return;
     }
-    narr('圆环的缺口还在那里。灰堆还在那里。');
+    if (!C.hasClue(s, 'C17_cavity_breath')) {
+      narr('西墙的砖是新的，水泥还没干透，按上去有一点软。');
+      var res = pushCheck(C.check(s, '聆听', 'hard'), '听西墙');
+      if (res.success) {
+        narr('砖缝里有节奏地出气，很慢，和你的呼吸错开半拍。你把掌心贴上去，砖是温的，像隔着一层皮。');
+        var c17 = C.addClue(s, 'C17_cavity_breath');
+        if (c17) sys('【线索】' + c17.name + '：' + c17.text);
+        progress();
+        return;
+      }
+      narr('你听不出什么。只是这里的空气比别处重。');
+      tickIdle();
+      return;
+    }
+    narr('圆环的缺口还在那里。灰堆还在那里。西墙的砖还是温的。');
+    tickIdle();
+  }
+
+  function searchChapel() {
+    var s = G.st, rch = s.rooms.chapel;
+    if (!rch.searched) {
+      rch.searched = true;
+      narr('礼拜堂比地下室更往里。地板被踩得发亮，中间磨出一条窄道，直通供台。');
+      narr('供台上没有神像，只有一个用铜嵌进石台的闭合圆环。你把手放上去——是温的。');
+      narr('地上散着一圈烧到底的蜡烛，只有最东边那支还剩一半，烛泪里混着细沙。');
+      if (!C.hasItem(s, 'candle_stub')) {
+        C.addItem(s, 'candle_stub');
+        sys('【获得】' + D.items.candle_stub.name);
+      }
+      progress();
+      return;
+    }
+    if (!C.hasItem(s, 'hymn_fragment')) {
+      narr('供台下面压着半页纸，边缘烧过，字是深绿色的。');
+      C.addItem(s, 'hymn_fragment');
+      sys('【获得】' + D.items.hymn_fragment.name);
+      if (!C.hasClue(s, 'C18_chapel_hymn')) {
+        var c18 = C.addClue(s, 'C18_chapel_hymn');
+        if (c18) sys('【线索】' + c18.name + '：' + c18.text);
+      }
+      progress();
+      return;
+    }
+    if (!rch.altar_touched) {
+      rch.altar_touched = true;
+      narr('你把手按在铜环上。温度从掌心往里走，走到手腕就停了。');
+      narr('屋子安静了一瞬——不是变安静，是所有声音同时往后退了半步。');
+      danger('你听见有人在很远的地方，用你的声音念了一句祷词。');
+      sanLoss('1D3', '触摸铜环');
+      progress();
+      return;
+    }
+    narr('铜环还是温的。烛泪里的沙看久了像在动。');
     tickIdle();
   }
 
@@ -860,6 +1091,21 @@
       flag('showed_slab_to_sheriff', true);
       return;
     }
+    // 赞美诗残页：教团出身的人认得它
+    if (itemId === 'hymn_fragment' && targetNpcId === 'hobbes') {
+      if (flag('hobbes_hymn_shown')) {
+        push('dialogue', '“你已经问过了。”他说，“那半页纸不会再多出字来。”', npc.name);
+        return;
+      }
+      flag('hobbes_hymn_shown', true);
+      narr('霍布斯接过那半页纸，指腹在边缘的烧痕上停了一下。');
+      push('dialogue', '“这是第七段。我们唱到最后一句就停了，因为后面那半句没人敢写下来。”', npc.name);
+      push('dialogue', '“写在下面的人，名字都会被划掉。你手上那张合影就是。”', npc.name);
+      C.addClue(s, 'C18_chapel_hymn');
+      sys('【线索】' + D.clues.C18_chapel_hymn.name + '：' + D.clues.C18_chapel_hymn.text);
+      state.suspicion = (state.suspicion || 0) + 1;
+      return;
+    }
     if (itemId === 'storage_key' && s.location === 'storage') {
       return openPadlock();
     }
@@ -878,6 +1124,9 @@
     if (s.rooms.cellar.ritual_completed) { sys('圆环已经闭合了。'); return; }
 
     var ctx = { hobbes_knowledge_obtained: flag('hobbes_knowledge') };
+    // 有那瓶海水就倒进灰圈，省掉意志检定（道具一次性）
+    var useTide = C.hasItem(s, 'tide_vial');
+    if (useTide) ctx.has_tide_vial = true;
     var res = C.closeSupernaturalLayer(s, 'complete_ritual_in_cellar', ctx);
     if (!res.ok) {
       if (res.reason === 'no_knowledge') {
@@ -898,7 +1147,12 @@
       tickIdle();
       return;
     }
-    pushCheck(res.check, '守住念头');
+    if (useTide) {
+      C.removeItem(s, 'tide_vial');
+      narr('你把那瓶海水倒进灰圈。灰吸了水，忽然沉下去，把缺口咬住了——你不需要再按住什么。');
+    } else {
+      pushCheck(res.check, '守住念头');
+    }
     narr('铜片压住缺口。灰沿环撒下。你点火。');
     narr('火很小，但灰开始发热，一圈一圈，像有人在地上画了一条亮线。');
     narr('圆环闭合的那一刻，整栋房子安静下来——不是没有声音，是所有的声音同时停了。');
@@ -1026,7 +1280,7 @@
       out.push({ id: 'clear_path', label: '确认井道可通行', kind: 'k' });
     }
     if (here === 'dining' || here === 'parlor' || here === 'hall' || here === 'kitchen' ||
-        here === 'upstairs' || here === 'cellar') {
+        here === 'upstairs' || here === 'cellar' || here === 'attic' || here === 'chapel') {
       out.push({ id: 'search', label: '搜查' + D.rooms[here].name, kind: 'k' });
     }
 
@@ -1106,7 +1360,9 @@
     hall: ['门厅', '玄关', '大厅'],
     dining: ['餐厅', '饭厅'],
     parlor: ['客厅', '起居室'],
-    kitchen: ['厨房']
+    kitchen: ['厨房'],
+    attic: ['阁楼', '顶楼', '三楼'],
+    chapel: ['礼拜堂', '小教堂', '祈祷室']
   };
 
   function findRoom(text) {
@@ -1318,6 +1574,10 @@
     endGame: endGame,
     waitTime: waitTime,
     drain: drain,
-    canEnter: canEnter
+    canEnter: canEnter,
+    refreshAbilities: refreshAbilities,
+    sanLoss: sanLoss,
+    searchAttic: searchAttic,
+    searchChapel: searchChapel
   };
 })(typeof window !== 'undefined' ? window : globalThis);
