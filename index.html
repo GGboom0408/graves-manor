@@ -43,19 +43,15 @@
         <button type="button" id="ded-open" class="ded-open-btn">打开推理框 →</button>
         <ul id="deductions" class="list deductions"></ul>
       </div>
-      <div class="block">
-        <h3>在场人物</h3>
-        <ul id="npcs" class="list"></ul>
-      </div>
     </aside>
   </main>
 
   <footer class="controls">
     <div id="actions" class="actions"></div>
-    <form id="cmd-form" class="cmd" autocomplete="off">
-      <input id="cmd" placeholder="也可直接输入：去书房 / 搜查壁炉 / 质询维克多 / 推理门不是从外面锁的 / 出示铜片 / 状态" aria-label="自由行动输入">
-      <button type="submit">执行</button>
-    </form>
+    <div class="npcs-bar">
+      <span class="npcs-label">在场人物</span>
+      <div id="npcs" class="npcs-row"></div>
+    </div>
   </footer>
 </div>
 
