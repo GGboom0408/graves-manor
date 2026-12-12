@@ -44,6 +44,8 @@
       inventory: [],
       clues_known: [],
       deductions_known: [],
+      abilities_known: [],
+      tide_breath_used: false,
       interrogation_log: [],
       npc_states: {
         victor: { location: 'dining', trust: 0, slip_triggered: false },
@@ -150,7 +152,17 @@
   /* ---------- 检定（§7.1） ---------- */
   function skillValue(st, skill) {
     var v = st.pc.skills[skill];
-    return typeof v === 'number' ? v : 45;
+    var base = typeof v === 'number' ? v : 45;
+    // 探索层能力加成：已点亮的能力按加点累加（上限 +20，避免叠成必成功）
+    if (D.abilities && st.abilities_known && st.abilities_known.length) {
+      var bonus = 0;
+      for (var i = 0; i < st.abilities_known.length; i++) {
+        var ab = D.abilities[st.abilities_known[i]];
+        if (ab && ab.skillBonus && typeof ab.skillBonus[skill] === 'number') bonus += ab.skillBonus[skill];
+      }
+      if (bonus > 0) base += Math.min(20, bonus);
+    }
+    return base;
   }
 
   function thresholdOf(skillVal, diff) {
@@ -285,6 +297,11 @@
       }
       if (!st.rooms.cellar.copper_plate_present) return { ok: false, code: CLOSE.NOT_CLOSED, reason: 'no_plate' };
       if (!st.rooms.cellar.seaweed_ash_present) return { ok: false, code: CLOSE.NOT_CLOSED, reason: 'no_ash' };
+      // 一瓶海水倒进灰圈：盐把缺口“咬住”，省掉一次意志检定（一次性道具，由调用方消耗）
+      if (ctx.has_tide_vial) {
+        st.rooms.cellar.ritual_completed = true;
+        return { ok: true, code: CLOSE.CLOSED_RITUAL, check: null, via_tide: true };
+      }
       var will = check(st, '意志', 'hard');
       if (!will.success) return { ok: false, code: CLOSE.NOT_CLOSED, reason: 'will_failed', check: will };
       st.rooms.cellar.ritual_completed = true;
