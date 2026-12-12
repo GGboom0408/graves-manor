@@ -65,7 +65,17 @@
         '地毯上有一条被踩得发白的路，从楼梯口一直通向那扇挂锁的门。',
         '墙上挂着一排家庭照片，最右边那个相框是空的。'
       ],
-      links: { hall: 3, dining: 3, parlor: 3, storage: 2 }
+      links: { hall: 3, dining: 3, parlor: 3, storage: 2, attic: 1 }
+    },
+    attic: {
+      id: 'attic', name: '阁楼', floor: 3,
+      sensory: [
+        '屋脊很低，人得弯着腰走。空气里有旧纸和霉的味道，还有一点很淡的咸。',
+        '一堆箱子和一只蒙尘的摇篮。摇篮里没有东西，但布是温的。',
+        '墙上钉着一排合影，最右边那张被人用指甲刮花了。',
+        '贴着山墙能听见风，但风的声音里有别的节奏，比你喘气慢。'
+      ],
+      links: { upstairs: 1 }
     },
     storage: {
       id: 'storage', name: '储藏室', floor: 2,
@@ -95,7 +105,17 @@
         '地面有粉笔画出的圆环，不完整——缺口大约一掌宽。',
         '头顶能听到木头的响动，像有人在楼上慢慢走。'
       ],
-      links: { kitchen: 4, hall: 4 }
+      links: { kitchen: 4, hall: 4, chapel: 2 }
+    },
+    chapel: {
+      id: 'chapel', name: '礼拜堂', floor: -1,
+      sensory: [
+        '长凳只剩三条，其余被拆去烧了，断口很旧。',
+        '供台上没有神像，只有一个闭合的圆环——用铜镶进石台，摸上去是温的。',
+        '地上一圈旧蜡烛，蜡都烧到了底，只有最东边那支还剩一半。',
+        '空气很干，干得不正常，你的嘴唇一进去就裂了。'
+      ],
+      links: { cellar: 2 }
     }
   };
 
@@ -127,8 +147,33 @@
       seaweed_ash_present: true,
       copper_plate_present: true,
       searched: false
+    },
+    attic: {
+      searched: false,
+      photo_scraped: false,
+      listening_done: false
+    },
+    chapel: {
+      searched: false,
+      altar_touched: false,
+      hymn_taken: false
+    },
+    dining: {
+      searched: false
+    },
+    parlor: {
+      searched: false
+    },
+    hall: {
+      searched: false
+    },
+    kitchen: {
+      searched: false
+    },
+    upstairs: {
+      searched: false
     }
   };
 
-  GM.DATA.floorName = { 1: '一楼', 2: '二楼', '-1': '地下室', 0: '井道' };
+  GM.DATA.floorName = { 1: '一楼', 2: '二楼', 3: '阁楼', '-1': '地下室/礼拜堂', 0: '井道' };
 })(typeof window !== 'undefined' ? window : globalThis);
